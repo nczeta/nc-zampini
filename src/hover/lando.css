@@ -1,0 +1,39 @@
+/* Adapted from Niccolò Zampini's nczeta.github.io, styles.css:138–163.
+   Explicit index replaces sibling-index() for wider browser support. */
+.roll {
+	display: inline-flex;
+	align-items: center;
+	line-height: 1.2;
+}
+.roll span {
+	overflow: hidden;
+	display: inline-flex;
+	flex-direction: column;
+	height: 1.2em;
+	vertical-align: middle;
+	position: relative;
+}
+.roll span::before,
+.roll span::after {
+	content: attr(data-letter);
+	display: block;
+	flex: none;
+	transition: transform 0.4s ease;
+	transition-delay: calc(var(--i) * 0.03s);
+}
+@media (hover: hover) {
+	.roll:hover span::before,
+	.roll:hover span::after {
+		transform: translateY(-100%);
+	}
+}
+.roll:is(:focus-visible, :active) span::before,
+.roll:is(:focus-visible, :active) span::after {
+	transform: translateY(-100%);
+}
+@media (prefers-reduced-motion: reduce) {
+	.roll span::before,
+	.roll span::after {
+		transition: none;
+	}
+}

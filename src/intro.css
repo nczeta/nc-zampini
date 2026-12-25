@@ -1,0 +1,29 @@
+.opening {
+	position: fixed;
+	inset: 0;
+	z-index: 8;
+	pointer-events: none;
+	color: var(--white);
+}
+.opening-now:not(.reveal) :is(h1, p, nav) {
+	opacity: 0;
+}
+.opening-now.reveal :is(h1, p, nav) {
+	animation: rise 0.33s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+.opening-now.reveal p {
+	animation-delay: 0.06s;
+}
+.opening-now.reveal nav {
+	animation-delay: 0.105s;
+}
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(14px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
