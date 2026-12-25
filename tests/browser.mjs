@@ -146,13 +146,38 @@ try {
 	await page.waitForTimeout(500);
 	await checkFont("header a, .copy h2, .matrix, .closing", "Syne");
 	const canvas = page.locator("canvas");
-	const rain = await pixels(canvas);
+	const orbit = page.locator(".orbit-intro");
+	assert.equal(
+		await orbit.locator("p").innerText(),
+		"A home for what I've built so far.",
+	);
+	assert.equal(await orbit.locator(".orbit-cue").innerText(), "SCROLL DOWN");
+	await checkFont(".orbit-cue", "Doto");
+	await page.waitForFunction(
+		() =>
+			getComputedStyle(document.querySelector(".orbit-intro")).opacity === "1",
+	);
+	await page.waitForTimeout(500);
+	const settled = await pixels(canvas);
 	await page.waitForTimeout(200);
-	assert.notEqual(await pixels(canvas), rain);
+	assert.ok(
+		(await pixels(canvas)) !== settled,
+		"Orbit must keep moving after entry",
+	);
+	await snap(page, "orbit");
+	await seek(page, 0.1);
+	const opacity = await orbit.evaluate((el) =>
+		Number(getComputedStyle(el).opacity),
+	);
+	assert.ok(opacity > 0 && opacity < 1, "Intro fades during the first scroll");
 	const states = new Map();
 	for (const p of [0.4, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]) {
 		await seek(page, p);
 		const m = await measure(page);
+		assert.equal(
+			await orbit.evaluate((el) => Number(getComputedStyle(el).opacity)),
+			0,
+		);
 		assert.equal(m.canvases, 1);
 		assert.equal(m.x, 0);
 		assert.equal(m.visible, Number.isInteger(p) ? 1 : 0);
@@ -195,7 +220,9 @@ try {
 		await seek(page, p);
 		assert.ok((await pixels(canvas)) === states.get(p), `reverse at ${p}`);
 	}
-	console.log("Rain, ten distinct frames and exact reverse playback OK");
+	console.log(
+		"Orbit, closing rain, ten distinct frames and exact reverse playback OK",
+	);
 	await page.mouse.wheel(0, 3900);
 	await page.waitForTimeout(345);
 	await seek(page, 2);

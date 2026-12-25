@@ -1,3 +1,4 @@
+import { Orbit } from "./orbit";
 import type { Sprites } from "./sprites";
 import {
 	clamp,
@@ -21,7 +22,7 @@ export class Field {
 	private seeds = new Float32Array(3900 * 3);
 	private atlas = document.createElement("canvas");
 	private data = new Float32Array(3900 * 4);
-	private columns: { first: number; length: number; slots: number[] }[] = [];
+	readonly orbit = new Orbit();
 	private output: Sprites;
 	// Same four slots as the draw buffer, with fall speed instead of glyph.
 	private targets: Float64Array[] = [];
@@ -61,33 +62,18 @@ export class Field {
 		this.count = n;
 		const drops = rain(n, layout);
 		const planet = target(0, n, layout);
-		const clouds: Point[][] = [drops, planet];
-		for (let i = 0; i < n; i++) this.order[i] = i;
-		// Reserve neighbouring planet slots by rain column now. At lift-off
-		// only the vertical wrap index remains to be determined, in linear time.
-		const sorted = Array.from(this.order.subarray(0, n)).sort(
-			(i, j) => planet[i].x - planet[j].x,
-		);
-		this.columns = [];
-		for (let first = 0; first < n; ) {
-			let next = first + 1;
-			while (next < n && drops[next].x === drops[first].x) next++;
-			const slots = sorted
-				.slice(first, next)
-				.sort((a, b) => planet[b].y - planet[a].y);
-			this.columns.push({ first, length: next - first, slots });
-			first = next;
-		}
+		const clouds: Point[][] = [[], planet];
+		this.orbit.resize(planet, layout);
 		for (let i = 1; i < 4; i++)
 			clouds.push(match(clouds[i], target(i, n, layout)));
-		// Distribute the chart back into full-height streams. The two sets of
-		// coordinates evolve separately, while each glyph keeps its identity.
+		// The closing scene retains its full-height rain streams.
 		clouds.push(match(clouds[end - 1], drops));
 		const align = (v: number) =>
 			(Math.round(v * scale - tile / 2) + tile / 2) / scale;
 		this.targets = clouds.map((cloud, index) => {
 			const points = new Float64Array(n * 4);
-			const isRain = index === 0 || index === end;
+			if (index === 0) return points;
+			const isRain = index === end;
 			for (let i = 0; i < n; i++) {
 				const k = i * 4;
 				const p = cloud[i];
@@ -100,18 +86,6 @@ export class Field {
 		});
 		this.resting = -1;
 		this.falling = -1;
-		this.bindColumns();
-	}
-	private bindColumns() {
-		const start = this.targets[0];
-		for (const { first, length, slots } of this.columns) {
-			let bottom = 0;
-			for (let k = 1; k < length; k++)
-				if (start[(first + k) * 4 + 1] > start[(first + bottom) * 4 + 1])
-					bottom = k;
-			for (let k = 0; k < length; k++)
-				this.order[first + ((bottom + k) % length)] = slots[k];
-		}
 	}
 	private drawRain(pose: number, now: number) {
 		const { data, order, count } = this;
@@ -125,7 +99,7 @@ export class Field {
 		this.last = now;
 		for (let i = 0; i < count; i++) {
 			const k = i * 4,
-				j = pose === 0 ? k : order[i] * 4;
+				j = order[i] * 4;
 			if (entering) {
 				data[k] = points[j];
 				data[k + 2] = points[j + 2];
@@ -138,7 +112,19 @@ export class Field {
 	}
 	render(progress: number, now: number) {
 		const rain = rainPose(progress);
-		if (this.falling === 0 && rain !== 0) this.bindColumns();
+		this.orbit.update(
+			progress,
+			now,
+			this.layout,
+			progress === 0 ? this.data : this.targets[0],
+			this.order,
+		);
+		if (progress === 0) {
+			this.resting = -1;
+			this.falling = -1;
+			this.output.draw(this.data, this.count);
+			return;
+		}
 		if (rain !== -1) {
 			this.resting = -1;
 			this.drawRain(rain, now);
@@ -158,6 +144,8 @@ export class Field {
 		const spread = stack ? w * 0.15 : w * 0.087;
 		const lift = stack ? h * 0.075 : h * 0.163;
 		const direction = section % 2 ? 1 : -1;
+		const twistX = Math.min(0.51, (0.32 * w) / h);
+		const twistY = Math.min(0.205, (0.34 * h) / w);
 		const bandScale = 1 / (stack ? h * 0.58 : h);
 		const axis = stack ? h * 0.32 : h * 0.5;
 		for (let i = 0; i < count; i++) {
@@ -172,9 +160,7 @@ export class Field {
 				const points = f === 0 ? a : b;
 				const index = f === 0 ? src : j;
 				data[k] = points[index];
-				data[k + 1] =
-					points[index + 1] +
-					(section === 0 && f === 0 ? a[src + 3] * progress : 0);
+				data[k + 1] = points[index + 1];
 				data[k + 2] = points[index + 2];
 				continue;
 			}
@@ -183,13 +169,18 @@ export class Field {
 				y = mix(a[src + 1], b[j + 1], f);
 			const sin = seeds[i * 3 + 1],
 				cos = seeds[i * 3 + 2];
-			if (section === 0 || section === end - 1) {
-				const drift = section === 0 ? a[src + 3] * progress * (1 - f) : 0;
+			if (section === 0) {
+				// Carry orbital momentum into the contraction, with a tangential
+				// component that vanishes at both ends of each glyph's path.
+				data[k] =
+					x - arc * ((a[src + 1] - h * 0.5) * twistX + spread * 0.12 * cos);
+				data[k + 1] =
+					y + arc * ((a[src] - w * 0.5) * twistY + lift * 0.13 * sin);
+			} else if (section === end - 1) {
 				data[k] =
 					x + spread * arc * (0.54 * Math.sin((y / h) * 6) + 0.17 * cos);
 				data[k + 1] =
 					y +
-					drift +
 					lift * arc * (0.42 + 0.4 * Math.sin((a[src] / w) * 6) + 0.12 * sin);
 			} else {
 				const band = y * bandScale;

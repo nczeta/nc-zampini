@@ -188,3 +188,83 @@
 		left: 4%;
 	}
 }
+
+.orbit-intro {
+	text-align: center;
+	pointer-events: none;
+}
+.orbit-intro p {
+	padding: 18svh 7vw 0;
+	font-size: clamp(23px, 3.05vw, 88px);
+	font-weight: 500;
+	letter-spacing: -0.04em;
+	word-spacing: 0.045em;
+	line-height: 1.13;
+	text-wrap: balance;
+}
+.orbit-cue {
+	display: none;
+}
+.live .orbit-intro {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	opacity: var(--orbit-opacity, 0);
+}
+.live .orbit-intro p {
+	width: 57%;
+	padding: 0;
+	font-size: min(3.1vw, 7.3svh);
+}
+.live .orbit-cue {
+	position: absolute;
+	bottom: clamp(18px, 4.6svh, 70px);
+	display: grid;
+	justify-items: center;
+	gap: clamp(8px, 1.35svh, 22px);
+	color: #eee;
+	font:
+		760 clamp(14px, 1.04vw, 21px) / 1.1 Doto,
+		monospace;
+	font-variation-settings: "ROND" 100;
+	letter-spacing: 0.12em;
+	padding-left: 0.12em;
+}
+.orbit-cue::before {
+	content: "";
+	width: 1px;
+	height: clamp(26px, 6.1svh, 96px);
+	background: linear-gradient(to bottom, #ffffff30, #fff);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.live .orbit-cue::before {
+		animation: orbit-pulse 2.45s ease-in-out infinite alternate;
+	}
+}
+.live .orbit-intro.dormant .orbit-cue::before {
+	animation-play-state: paused;
+}
+@keyframes orbit-pulse {
+	from {
+		opacity: 0.28;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@media (max-aspect-ratio: 1 / 1) {
+	.live .orbit-intro p {
+		width: 55%;
+		font-size: 5.7vw;
+	}
+}
+@media (max-height: 520px) and (orientation: landscape) {
+	.live .orbit-cue {
+		bottom: 3.5svh;
+		gap: 6px;
+	}
+	.orbit-cue::before {
+		height: 5svh;
+	}
+}

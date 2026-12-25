@@ -34,6 +34,10 @@ function still(i: number) {
 const showcase = `${back}<main><h1 class="sr">${nav.projects}</h1>
   <div class="track"><div class="stage">
     <canvas aria-hidden="true"></canvas>
+    <div class="orbit-intro">
+      <p>A home for what I've built so far.</p>
+      <span class="orbit-cue" aria-hidden="true">SCROLL DOWN</span>
+    </div>
     ${projects
 			.map(
 				(

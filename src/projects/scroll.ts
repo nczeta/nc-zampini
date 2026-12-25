@@ -25,6 +25,20 @@ function bind(
 	}
 	if (!output) return;
 	const scene = new Field(output);
+	const intro = stage.querySelector<HTMLElement>(".orbit-intro");
+	let lastOpacity = -1;
+	const clearPointer = () => scene.orbit.pointer(0, 0, false);
+	stage.addEventListener(
+		"pointermove",
+		(e) => {
+			if (e.pointerType !== "touch")
+				scene.orbit.pointer(e.clientX, e.clientY, true);
+		},
+		{ signal, passive: true },
+	);
+	stage.addEventListener("pointerleave", clearPointer, { signal });
+	stage.addEventListener("pointercancel", clearPointer, { signal });
+	window.addEventListener("blur", clearPointer, { signal });
 	const head = new Playhead();
 	let clock = 0,
 		raw = 0,
@@ -52,18 +66,24 @@ function bind(
 		instant = false;
 		const p = head.step(raw, dt);
 		const moving = p !== raw || head.velocity !== 0;
-		const raining = rainPose(p) !== -1;
-		clock = moving || raining ? now : 0;
-		if (moving || raining) schedule();
-		if (p === prev && raining) {
-			scene.render(p, now);
-			return;
-		}
+		const ambient = scene.orbit.moving(p) || rainPose(p) !== -1;
+		clock = moving || ambient ? now : 0;
+		if (moving || ambient) schedule();
 		if (track.hasAttribute("data-moving") !== moving)
 			track.toggleAttribute("data-moving", moving);
+		if (p === prev && !ambient) return;
+		scene.render(p, now);
+		if (intro) {
+			const opacity = scene.orbit.opacity(p);
+			if (opacity !== lastOpacity) {
+				intro.style.setProperty("--orbit-opacity", String(opacity));
+				if ((opacity === 0) !== (lastOpacity === 0))
+					intro.classList.toggle("dormant", opacity === 0);
+				lastOpacity = opacity;
+			}
+		}
 		if (p === prev) return;
 		prev = p;
-		scene.render(p, now);
 		for (let i = 0; i < sections.length; i++) {
 			const section = sections[i];
 			const delta = i + 1 - p;

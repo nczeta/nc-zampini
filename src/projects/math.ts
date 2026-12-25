@@ -42,7 +42,7 @@ export function match(from: Point[], to: Point[]) {
 export const end = 5;
 export const hold = 0.205;
 export function rainPose(p: number) {
-	return p === 0 ? 0 : p >= end - hold ? end : -1;
+	return p >= end - hold ? end : -1;
 }
 export function timeline(p: number) {
 	const section = Math.min(4, Math.floor(p));
